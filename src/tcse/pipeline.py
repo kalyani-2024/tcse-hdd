@@ -30,6 +30,7 @@ from tcse.features.transform import StoreSource, TCSEPreprocessor
 from tcse.features.trends import STATS, FeatureStore, trend_name
 from joblib import Parallel, delayed
 from sklearn.metrics import average_precision_score, roc_auc_score
+from threadpoolctl import threadpool_limits
 
 from tcse.models.baselines import BASELINES, knn_multi_k_proba, make_model, param_grid
 from tcse.models.tcse import (anomaly_score, fit_meta, make_isolation_forest, meta_coefficients,
@@ -135,6 +136,33 @@ def predict_level0(models: dict, iforest, gather: Gather, rows: np.ndarray, batc
 
 
 PREDICT_TIMES: dict = {}
+
+
+def score_bundle(bundle: dict, B: np.ndarray, n_delta: np.ndarray | None = None) -> dict:
+    """Failure probabilities from a saved model file
+    (results/models/<family>/<subset>/<tag>.joblib, loaded with joblib.load).
+
+    B       : raw feature values, one row per drive-day, columns in the order of
+              bundle["preprocessor"].selected_ (as stored in the feature store)
+    n_delta : the n_delta_pos meta-feature (see n_delta_pos()); required when
+              the bundle's variant is "full"
+    Returns one score array per base model and per TCSE variant. A row is an
+    alarm at cost ratio r when its score >= bundle["thresholds"][model]["r<r>"].
+    """
+    # As in run(): float32 scores, and single-threaded BLAS. The Nystroem feature map
+    # amplifies float32 rounding, so multi-threaded BLAS (a different summation order)
+    # moves SVM scores by up to ~1e-2 and the reported metrics would not be reproduced.
+    X = bundle["preprocessor"].transform_selected(np.asarray(B, dtype=np.float32))
+    with threadpool_limits(limits=1, user_api="blas"):
+        tab = {f"p_{n}": bundle["base_models"][n].predict_proba(X)[:, 1].astype(np.float32) for n in BASELINES}
+        tab["s_iforest"] = anomaly_score(bundle["iforest"], X).astype(np.float32)
+    if n_delta is not None:
+        tab["n_delta_pos"] = np.asarray(n_delta)
+    out = {n: tab[f"p_{n}"] for n in BASELINES}
+    for vname, model in bundle["meta"].items():
+        Z = np.column_stack([tab[c] for c in bundle["meta_columns"][vname]])
+        out[vname] = model.predict_proba(Z)[:, 1].astype(np.float32)
+    return out
 
 
 def _grid_fit_predict(name, grid, cfg, seed, Xf, yf, Xh):
@@ -395,8 +423,15 @@ def run(cfg: dict, spec: RunSpec, force: bool = False) -> dict:
     if seed == cfg["project"]["seeds"][0]:
         mdir = p(cfg, "results") / "models" / spec.family / spec.subset
         mdir.mkdir(parents=True, exist_ok=True)
-        joblib.dump({"preprocessor": pre, "best_params": best,
-                     "meta": {k: v[0] for k, v in metas.items()}}, mdir / f"{spec.tag}.joblib")
+        # The complete fitted ensemble, usable with score_bundle(); thresholds are the
+        # cost-optimal ones chosen on validation for each cost ratio.
+        joblib.dump({"spec": asdict(spec), "config_hash": cfg["_hash"],
+                     "preprocessor": pre, "best_params": best,
+                     "base_models": models, "iforest": iso,
+                     "meta": {k: v[0] for k, v in metas.items()},
+                     "meta_columns": {k: v[1]["columns"] for k, v in metas.items()},
+                     "thresholds": {m: {r: v["threshold"] for r, v in res.items()} for m, res in results.items()}},
+                    mdir / f"{spec.tag}.joblib", compress=3)
     log_event(cfg, "run", family=spec.family, subset=spec.subset, tag=spec.tag, seed=seed,
               counts=counts, timings=res_all["timings"])
     log.info("TCSE r10: %s | total %.0fs", {k: round(results["tcse"]["r10"][k], 4)

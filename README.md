@@ -95,6 +95,26 @@ python scripts/run_pipeline.py --stage run --dataset backblaze --horizon 30 --se
 and skips it on the next call, so an interrupted grid resumes where it stopped. Every run logs the
 config hash, seed, row/positive counts and per-stage timings to `results/logs/runs.jsonl`.
 
+Trained models: for seed 0 every run also saves the complete fitted ensemble to
+`results/models/<family>/<subset>/H<H>_m<m>_s0.joblib` (preprocessor, the four tuned base
+models, Isolation Forest, the TCSE meta-learners and the validation-chosen threshold for each
+cost ratio). Model files are not in git (`.gitignore`); they are shared separately. To score
+drive-days with one:
+
+```python
+import joblib
+from tcse.pipeline import score_bundle
+b = joblib.load("results/models/main/backblaze/H30_m14_s0.joblib")
+# B: raw feature values in the order of b["preprocessor"].selected_ (as in the feature store)
+# n_delta: the n_delta_pos meta-feature (tcse.pipeline.n_delta_pos)
+s = score_bundle(b, B, n_delta)                     # dict: dt, knn, nb, svm, tcse, tcse_no_if
+alarm = s["tcse"] >= b["thresholds"]["tcse"]["r10"]  # cost ratio 10
+```
+
+`score_bundle` predicts with single-threaded BLAS, as the pipeline does: the Nystroem SVM map
+amplifies float32 rounding, so a different BLAS thread count shifts SVM scores slightly. With it,
+the saved main seed-0 models reproduce the committed test ROC-AUC and alarm counts exactly.
+
 ## 4. Repository layout
 
 ```

@@ -1,0 +1,17 @@
+\begin{table*}[t]
+\centering
+\caption{Exact libsvm RBF-SVC vs. the Nyström-approximated RBF-SVM (same C, gamma), one configuration.}
+\label{tab:table7_svm_approximation_check}
+\footnotesize
+\begin{tabular}{lllllllll}
+\toprule
+SVM & Method & Prec. & Recall & F1 & ROC-AUC & MCC & Cost r=10 & Level-0 fit+predict s \\
+\midrule
+Nyström RBF-SVM (used) & SVM & 0.0 & 0.0 & 0.0 & 0.8314 & -0.0 & 877.0 & 215.70000000000002 \\
+Nyström RBF-SVM (used) & TCSE & 0.0 & 0.0 & 0.0 & 0.8285 & 0.0 & 870.0 & 215.70000000000002 \\
+\midrule
+Exact RBF-SVC (libsvm) & SVM & 0.0 & 0.0 & 0.0 & 0.8067 & -0.0003 & 1086.0 & 1960.4 \\
+Exact RBF-SVC (libsvm) & TCSE & 0.0 & 0.0 & 0.0 & 0.8246 & 0.0 & 870.0 & 1960.4 \\
+\bottomrule
+\end{tabular}
+\end{table*}

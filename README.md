@@ -9,12 +9,14 @@ in `results/` is produced by code from those files and a fixed config + seed.
 
 ## Status and how to continue the grid
 
-Finished and committed (`results/metrics/`): window selection for both datasets (m = 14 for
-both) and the full SMART-Z main grid (10 seeds x 4 horizons). Still to run: the Backblaze main
-grid (40 runs), the no-trend ablation, the shared-attribute / cross-dataset runs, the temporal
-hold-out and the exact-SVC check.
+The grid is complete: all 209 runs are in `results/metrics/` (main and no-trend ablation:
+10 seeds x 4 horizons per dataset; shared-attribute / cross-dataset and temporal hold-out:
+3 seeds x 4 horizons per dataset; the exact-SVC check), and `results/tables/` and
+`results/figures/` are generated from them. The `src/tcse/data/` package (download,
+integration, labelling) was missing from earlier commits because the old `.gitignore` rule
+`data/` also matched it.
 
-To continue on another machine:
+To reproduce on another machine:
 
 ```bash
 git clone <this repo> && cd tcse-hdd

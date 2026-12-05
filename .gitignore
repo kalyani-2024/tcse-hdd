@@ -3,7 +3,7 @@
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
-results/models/
+results/models/*
 results/cache/
 *.npy
 *.joblib
@@ -12,3 +12,6 @@ results/cache/
 *.egg-info/
 results/logs/*.log
 results/metrics/dev*/
+# the main seed-0 trained models are shared in git (about 19 MB)
+!results/models/main/
+!results/models/main/**/*.joblib

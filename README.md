@@ -98,8 +98,8 @@ config hash, seed, row/positive counts and per-stage timings to `results/logs/ru
 Trained models: for seed 0 every run also saves the complete fitted ensemble to
 `results/models/<family>/<subset>/H<H>_m<m>_s0.joblib` (preprocessor, the four tuned base
 models, Isolation Forest, the TCSE meta-learners and the validation-chosen threshold for each
-cost ratio). Model files are not in git (`.gitignore`); they are shared separately. To score
-drive-days with one:
+cost ratio). The main-experiment models (`results/models/main/`) are in git; the other
+families' model files are not (`.gitignore`). To score drive-days with one:
 
 ```python
 import joblib
